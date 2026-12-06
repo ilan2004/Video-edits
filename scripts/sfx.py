@@ -9,19 +9,20 @@ def readclip(f,st,d):
 def rms(a): return np.sqrt((a**2).mean())+1e-9
 nat=np.zeros((N,2),np.float32)
 # section gains for the natural-sound bed
-def gain(i,c):
-    if i<4: return 0.10          # intro wind
-    if i<10: return 0.07         # arriving
-    if i<27: return 0.09         # climb: steps, breath
+drop=V(92.879); brk=V(123.843); grv=V(125.778); outro=cuts[-2][0]
+def gain(t0,c):
+    if t0<13.5: return 0.10       # intro wind
+    if t0<30.9: return 0.07       # arriving
+    if t0<drop-0.01: return 0.09  # climb: steps, breath
     if c=="5636": return 0.12
-    if i<43: return 0.04         # drop: music leads
-    if i==43: return 0.15        # break
-    if i<53: return 0.14         # groove: laughter, voices
-    return 0.12                  # outro
+    if t0<brk-0.01: return 0.04   # drop: music leads
+    if t0<grv-0.01: return 0.15   # break
+    if t0<outro-0.01: return 0.14 # groove: laughter, voices
+    return 0.12                   # outro
 for i,((c,st,sp,nb,yp),(t0,t1)) in enumerate(zip(plan,cuts)):
     d=t1-t0; a=readclip(f"{FOOT}/IMG_{c}.mov",st,d+0.1)
     if len(a)==0: continue
-    a=a/rms(a)*0.1*gain(i,c)/0.1*0.5   # level-match each clip, then section gain
+    a=a/rms(a)*0.1*gain(t0,c)/0.1*0.5   # level-match each clip, then section gain
     a=np.clip(a,-0.9,0.9)
     n=min(len(a),int(d*SR)+int(0.06*SR)); a=a[:n]
     fl=int(0.04*SR); env=np.ones(n); env[:fl]=np.linspace(0,1,fl); env[-fl:]=np.linspace(1,0,fl); a=a*env[:,None]
@@ -67,7 +68,8 @@ for (c,st,sp,nb,yp),(t0,t1) in zip(plan,cuts):     # fast cuts get small whooshe
 i_break=[c for c,*_ in plan].index("7606"); put(whoosh(0.9,False,0.3),cutstarts[i_break]-0.1)
 i_groove=i_break+1; put(reverse_swell(1.2,0.25),cutstarts[i_groove]-1.15); put(boom(0.45),cutstarts[i_groove])
 put(reverse_swell(2.5,0.18),cutstarts[-1]-2.4)
-for t in [cutstarts[i] for i in range(27,43,4)]: put(whoosh(0.45,True,0.18),t-0.22)  # accents on the drop phrase
+i_drop=[c for c,*_ in plan].index('5636')
+for t in [cutstarts[i] for i in range(i_drop+1,i_drop+16,4)]: put(whoosh(0.45,True,0.18),t-0.22)  # accents on the drop phrase
 # music edit
 raw=subprocess.run(["ffmpeg","-v","error","-i",f"{R}/audio/ray_sushin_shyam.mp3","-filter_complex",
   f"[0:a]asplit[x][y];[x]atrim=0:{A1},asetpts=PTS-STARTPTS[a1];[y]atrim={B0}:{SONG_END},asetpts=PTS-STARTPTS[a2];[a1][a2]acrossfade=d={XF}:c1=qsin:c2=qsin",
